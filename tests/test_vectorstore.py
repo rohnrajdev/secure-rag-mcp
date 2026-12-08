@@ -56,6 +56,30 @@ class SearchMetadataTests(unittest.TestCase):
         self.assertEqual(hits[0]["version"], "2.0")
         self.assertEqual(hits[0]["section"], "Annual Leave")
 
+    def test_team_filter_drops_other_teams(self):
+        hr_doc = Document(
+            page_content="Salary band details for HR.",
+            metadata={"file": "hr_salary_bands.md", "chunk": 0, "team": "hr"},
+            id="hr_salary_bands.md::0",
+        )
+        shared = Document(
+            page_content="Office hours are 9:30 to 18:00.",
+            metadata={"file": "all_office_holiday_list.md", "chunk": 0, "team": "all"},
+            id="all_office_holiday_list.md::0",
+        )
+        store = MagicMock()
+        store.get.return_value = {"ids": ["hr_salary_bands.md::0"]}
+        store.similarity_search_with_score.return_value = [(hr_doc, 0.1), (shared, 0.2)]
+
+        with patch("secure_rag_mcp.vectorstore.get_store", return_value=store):
+            hits = search("salary hours", top_k=3, team="finance")
+
+        self.assertEqual([hit["file"] for hit in hits], ["all_office_holiday_list.md"])
+        self.assertEqual(
+            store.similarity_search_with_score.call_args.kwargs["filter"],
+            {"$or": [{"team": "all"}, {"team": "finance"}]},
+        )
+
     def test_missing_team_is_reindexed(self):
         store = MagicMock()
         store.get.side_effect = [

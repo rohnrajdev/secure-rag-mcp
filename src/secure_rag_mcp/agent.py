@@ -29,9 +29,9 @@ def _message_text(message) -> str:
     return "".join(parts)
 
 
-def answer_question(query: str, top_k: int = 3) -> dict:
+def answer_question(query: str, top_k: int = 3, team: str | None = None) -> dict:
     """Answer from retrieved chunks and return those chunks as citations."""
-    hits = vectorstore.search(query, top_k=top_k)
+    hits = vectorstore.search(query, top_k=top_k, team=team)
     citations = [
         {
             "n": i,

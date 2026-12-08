@@ -10,6 +10,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from secure_rag_mcp.retrieval import DOCS_DIR, list_files, read_file
 
+from secure_rag_mcp.auth import allowed_teams, team_filter
 from secure_rag_mcp.chunking import chunk_document
 
 STORE_DIR = Path(
@@ -96,13 +97,17 @@ def _overlap(query: str, text: str) -> int:
     return sum(lowered.count(term) for term in terms)
 
 
-def search(query: str, top_k: int = 3) -> list[dict]:
+def search(query: str, top_k: int = 3, team: str | None = None) -> list[dict]:
     store = get_store()
     if not store.get(limit=1)["ids"]:
         index_documents()
 
     pool = max(top_k, 12)
-    results = store.similarity_search_with_score(query, k=pool)
+    kwargs = {"k": pool}
+    if team is not None:
+        kwargs["filter"] = team_filter(team)
+    results = store.similarity_search_with_score(query, **kwargs)
+    allowed = allowed_teams(team) if team is not None else None
     hits = [
         {
             "file": doc.metadata.get("file"),
@@ -115,6 +120,7 @@ def search(query: str, top_k: int = 3) -> list[dict]:
             "text": doc.page_content,
         }
         for doc, score in results
+        if allowed is None or doc.metadata.get("team") in allowed
     ]
     hits.sort(key=lambda hit: (_overlap(query, hit["text"]), -hit["distance"]), reverse=True)
     return hits[:top_k]
