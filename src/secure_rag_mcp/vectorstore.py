@@ -58,8 +58,11 @@ def index_documents() -> dict:
 
         existing = store.get(where={"file": name}, include=["metadatas"])
         metas = existing["metadatas"] or []
-        # Older indexes stored file and hash only. Rebuild those so chunk metadata exists.
-        if metas and all(meta.get("hash") == file_hash and "chunk" in meta for meta in metas):
+        # Rebuild indexes that predate chunk or team metadata.
+        if metas and all(
+            meta.get("hash") == file_hash and "chunk" in meta and "team" in meta
+            for meta in metas
+        ):
             stats["skipped"].append(name)
             continue
         if existing["ids"]:
@@ -87,19 +90,31 @@ def _chunk_number(doc: Document) -> int | None:
     return None
 
 
+def _overlap(query: str, text: str) -> int:
+    terms = [term for term in query.lower().split() if len(term) > 2]
+    lowered = text.lower()
+    return sum(lowered.count(term) for term in terms)
+
+
 def search(query: str, top_k: int = 3) -> list[dict]:
     store = get_store()
     if not store.get(limit=1)["ids"]:
         index_documents()
 
-    results = store.similarity_search_with_score(query, k=top_k)
-    return [
+    pool = max(top_k, 12)
+    results = store.similarity_search_with_score(query, k=pool)
+    hits = [
         {
             "file": doc.metadata.get("file"),
             "chunk": _chunk_number(doc),
             "section": doc.metadata.get("h2") or doc.metadata.get("h1"),
+            "team": doc.metadata.get("team"),
+            "date": doc.metadata.get("date"),
+            "version": doc.metadata.get("version"),
             "distance": round(score, 4),
             "text": doc.page_content,
         }
         for doc, score in results
     ]
+    hits.sort(key=lambda hit: (_overlap(query, hit["text"]), -hit["distance"]), reverse=True)
+    return hits[:top_k]

@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 
 from langchain_core.documents import Document
 
-from secure_rag_mcp.vectorstore import search
+from secure_rag_mcp.vectorstore import index_documents, search
 
 
 class SearchMetadataTests(unittest.TestCase):
@@ -23,3 +23,57 @@ class SearchMetadataTests(unittest.TestCase):
         self.assertEqual(hits[0]["file"], "hr_leave_policy_v2.md")
         self.assertEqual(hits[0]["chunk"], 0)
         self.assertIsNone(hits[0]["section"])
+        self.assertEqual(store.similarity_search_with_score.call_args.kwargs["k"], 12)
+
+    def test_rerank_prefers_query_words_over_nearer_chunk(self):
+        nearer = Document(
+            page_content="The cafeteria serves coffee.",
+            metadata={"file": "handbook.md", "chunk": 1},
+            id="handbook.md::1",
+        )
+        relevant = Document(
+            page_content="Employees receive 24 days of paid annual leave.",
+            metadata={
+                "file": "hr_leave_policy_v2.md",
+                "chunk": 0,
+                "h2": "Annual Leave",
+                "team": "hr",
+                "date": "2026-01-15",
+                "version": "2.0",
+            },
+            id="hr_leave_policy_v2.md::0",
+        )
+        store = MagicMock()
+        store.get.return_value = {"ids": ["handbook.md::1"]}
+        store.similarity_search_with_score.return_value = [(nearer, 0.05), (relevant, 0.4)]
+
+        with patch("secure_rag_mcp.vectorstore.get_store", return_value=store):
+            hits = search("annual leave", top_k=1)
+
+        self.assertEqual(hits[0]["file"], "hr_leave_policy_v2.md")
+        self.assertEqual(hits[0]["team"], "hr")
+        self.assertEqual(hits[0]["date"], "2026-01-15")
+        self.assertEqual(hits[0]["version"], "2.0")
+        self.assertEqual(hits[0]["section"], "Annual Leave")
+
+    def test_missing_team_is_reindexed(self):
+        store = MagicMock()
+        store.get.side_effect = [
+            {"ids": ["a.md::0"], "metadatas": [{"file": "a.md"}]},
+            {"ids": ["a.md::0"], "metadatas": [{"file": "a.md", "hash": "h", "chunk": 0}]},
+        ]
+        chunk = Document(page_content="body", metadata={})
+
+        with (
+            patch("secure_rag_mcp.vectorstore.get_store", return_value=store),
+            patch("secure_rag_mcp.vectorstore.list_files", return_value=["a.md"]),
+            patch("secure_rag_mcp.vectorstore.read_file", return_value="text"),
+            patch("secure_rag_mcp.vectorstore._hash", return_value="h"),
+            patch("secure_rag_mcp.vectorstore.chunk_document", return_value=[chunk]),
+        ):
+            stats = index_documents()
+
+        store.delete.assert_called_once_with(ids=["a.md::0"])
+        store.add_documents.assert_called_once()
+        self.assertEqual(stats["indexed"], ["a.md"])
+        self.assertEqual(stats["skipped"], [])
