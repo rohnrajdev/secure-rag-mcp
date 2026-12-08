@@ -7,11 +7,10 @@ from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from secure_rag_mcp.agent import answer_question
+from secure_rag_mcp.audit import audit
 from secure_rag_mcp.auth import team_for_key
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
-
-log = logging.getLogger("secure_rag_mcp.api")
 
 app = FastAPI(title="secure-rag")
 
@@ -22,25 +21,25 @@ class AskRequest(BaseModel):
 
 def _bearer(authorization: str | None) -> str:
     if not authorization:
-        raise HTTPException(status_code=401, detail="Missing API key")
+        return ""
     scheme, _, key = authorization.partition(" ")
     if scheme.lower() != "bearer" or not key.strip():
-        raise HTTPException(status_code=401, detail="Missing API key")
+        return ""
     return key.strip()
 
 
 @app.post("/ask")
 def ask(body: AskRequest, authorization: str | None = Header(default=None)) -> dict:
+    query = " ".join(body.query.split())
     key = _bearer(authorization)
-    team = team_for_key(key)
-    query = body.query.replace("\n", " ")
+    team = team_for_key(key) if key else None
     if team is None:
-        log.info("tool=ask team=unknown outcome=unauthorized query=%s", query)
+        audit("ask", "unknown", query, "unauthorized")
         raise HTTPException(status_code=401, detail="Invalid API key")
 
     result = answer_question(body.query, team=team)
     outcome = "not_found" if not result["citations"] else "answered"
-    log.info("tool=ask team=%s outcome=%s query=%s", team, outcome, query)
+    audit("ask", team, query, outcome)
     return result
 
 

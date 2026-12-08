@@ -25,7 +25,7 @@ class AskApiTests(unittest.TestCase):
             "answer": "Employees receive 24 days [1].",
             "citations": [{"text": "RESTRICTED-CHUNK-TEXT"}],
         }
-        with self.assertLogs("secure_rag_mcp.api", level=logging.INFO) as logs:
+        with self.assertLogs("secure_rag_mcp.audit", level=logging.INFO) as logs:
             response = self.client.post(
                 "/ask",
                 json={"query": "How many days of annual leave?"},
@@ -35,8 +35,11 @@ class AskApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(answer.call_args.kwargs["team"], "hr")
         recorded = "\n".join(logs.output)
+        self.assertIn("time=", recorded)
+        self.assertIn("tool=ask", recorded)
         self.assertIn("team=hr", recorded)
         self.assertIn("outcome=answered", recorded)
+        self.assertIn("query=How many days of annual leave?", recorded)
         self.assertNotIn("hr-test-key", recorded)
         self.assertNotIn("RESTRICTED-CHUNK-TEXT", recorded)
 
