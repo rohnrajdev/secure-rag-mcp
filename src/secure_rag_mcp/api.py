@@ -1,4 +1,5 @@
 import logging
+import os
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -47,4 +48,12 @@ def main() -> None:
     import uvicorn
 
     logging.basicConfig(level=logging.INFO)
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    uvicorn.run(
+        app,
+        host=os.environ.get("RAG_HOST", "127.0.0.1"),
+        port=int(os.environ.get("RAG_PORT", "8000")),
+    )
+
+
+if __name__ == "__main__":
+    main()
