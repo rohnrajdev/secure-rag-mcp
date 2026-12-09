@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Knowledge</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar">
+        <button class="new-chat" id="new-chat" type="button">New chat</button>
+        <p class="sidebar-label">Recents</p>
+        <ul class="recents" id="recents"></ul>
+        <button class="key-button" id="key-button" type="button">Set API key</button>
+      </aside>
+      <main class="main">
+        <header class="topbar">
+          <h1>Knowledge</h1>
+          <p id="team-hint">Answers stay inside your team’s documents.</p>
+        </header>
+        <section class="thread" id="thread" aria-live="polite">
+          <div class="empty" id="empty">
+            <h2>What do you want to know?</h2>
+            <p>Ask about leave, expenses, security, or the handbook. Every answer cites the section it came from.</p>
+          </div>
+        </section>
+        <form class="composer" id="composer">
+          <label class="sr-only" for="question">Message</label>
+          <textarea id="question" rows="1" placeholder="Message Knowledge"></textarea>
+          <button class="send" id="send" type="submit" aria-label="Send">↑</button>
+        </form>
+      </main>
+    </div>
+    <dialog class="key-dialog" id="key-dialog">
+      <form method="dialog" id="key-form">
+        <h2>API key</h2>
+        <p>The server uses this key to choose your team. It stays in this browser tab.</p>
+        <label for="api-key">Key</label>
+        <input id="api-key" name="api-key" type="password" autocomplete="off" />
+        <div class="dialog-actions">
+          <button class="ghost" id="key-cancel" type="button" value="cancel">Cancel</button>
+          <button class="solid" type="submit" value="default">Save</button>
+        </div>
+      </form>
+    </dialog>
+    <script src="/static/app.js"></script>
+  </body>
+</html>

@@ -13,6 +13,12 @@ class AskApiTests(unittest.TestCase):
         os.environ["RAG_API_KEYS"] = "hr:hr-test-key,finance:finance-test-key,all:all-test-key"
         self.client = TestClient(app)
 
+    def test_home_page_is_the_chat_ui(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("What do you want to know?", response.text)
+        self.assertIn("/static/app.js", response.text)
+
     @patch("secure_rag_mcp.api.answer_question")
     def test_missing_key_is_rejected(self, answer):
         response = self.client.post("/ask", json={"query": "annual leave"})

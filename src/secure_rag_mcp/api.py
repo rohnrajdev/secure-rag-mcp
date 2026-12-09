@@ -4,6 +4,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from secure_rag_mcp.agent import answer_question
@@ -12,7 +14,15 @@ from secure_rag_mcp.auth import team_for_key
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+
 app = FastAPI(title="secure-rag")
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
+@app.get("/")
+def home() -> FileResponse:
+    return FileResponse(STATIC_DIR / "index.html")
 
 
 class AskRequest(BaseModel):
