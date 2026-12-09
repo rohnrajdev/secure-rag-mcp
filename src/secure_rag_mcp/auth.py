@@ -1,5 +1,9 @@
+import base64
 import hmac
 import os
+import secrets
+
+TEAMS = ("hr", "finance", "all")
 
 
 def configured_keys() -> dict[str, str]:
@@ -28,6 +32,28 @@ def allowed_teams(team: str) -> set[str]:
     if team == "all":
         return {"all"}
     return {"all", team}
+
+
+def make_team_key(team: str) -> str:
+    """A fresh url-safe key. The team is recorded in the server map, not decoded from the key."""
+    if team not in TEAMS:
+        raise ValueError(f"Unknown team: {team}")
+    raw = f"{team}:{secrets.token_urlsafe(18)}".encode()
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def make_team_keys() -> dict[str, str]:
+    return {team: make_team_key(team) for team in TEAMS}
+
+
+def install_team_keys(keys: dict[str, str]) -> None:
+    """Use these keys for this process only. Nothing is written to disk."""
+    os.environ["RAG_API_KEYS"] = ",".join(f"{team}:{key}" for team, key in keys.items())
+
+
+def key_label(team: str, key: str) -> str:
+    """Team plus a short fingerprint. The full key stays off the screen."""
+    return f"API key for {team} ({key[:4]}…{key[-4:]})"
 
 
 def team_filter(team: str) -> dict:

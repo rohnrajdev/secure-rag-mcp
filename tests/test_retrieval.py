@@ -17,6 +17,11 @@ class TeamAccessTests(unittest.TestCase):
         self.assertNotIn("finance_expense_policy.md", names)
         self.assertNotIn("hr_salary_bands.md", names)
 
+    def test_answer_key_is_not_a_document(self):
+        self.assertNotIn("test_questions_all.md", list_files())
+        with self.assertRaises(ValueError):
+            read_file("test_questions_all.md")
+
     def test_restricted_file_looks_missing(self):
         missing = "no-such-file.md"
         with self.assertRaises(ValueError) as restricted:
@@ -29,3 +34,4 @@ class TeamAccessTests(unittest.TestCase):
         names = list_files()
         self.assertIn("hr_salary_bands.md", names)
         self.assertIn("finance_expense_policy.md", names)
+        self.assertNotIn("test_questions_all.md", names)

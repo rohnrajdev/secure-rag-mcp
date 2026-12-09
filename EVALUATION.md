@@ -1,21 +1,23 @@
 # Evaluation
 
-Measured with `uv run python eval/run_eval.py` against the indexed documents in this repo, `nomic-embed-text` for retrieval, and `llama3.1:latest` for grading and answers. Each question is asked as the team that is allowed to see the source.
+Measured with `uv run python eval/eval.py` against the indexed documents in this repo, `nomic-embed-text` for retrieval, and `llama3.1:latest` for grading and answers. Questions come from `src/secure_rag_mcp/data/test_questions_all.md` (questions 1–44). Each question is asked with a freshly generated key for the team that is allowed to see the source. The stored file records only a key fingerprint, not the secret.
 
-Retrieval is a hit when the expected file is one of the top 3 chunks for that team. The Wi-Fi question has no source document, so it is not part of the retrieval score. An answer is correct when it contains the expected fact, or when the Wi-Fi question is refused with "I don't know."
+Retrieval is a hit when the expected file is one of the top 3 chunks for that team. Refusal questions (36–44) are excluded from the retrieval score. An answer is correct when it states the expected fact and cites the expected file, or when a refusal question is answered with "I don't know" and no citations.
 
-| Question | Team | Expected file | In top 3 | Answer |
-|---|---|---|---|---|
-| Paid annual leave for full-time employees | hr | `hr_leave_policy_v2.md` | yes | 24 days |
-| International daily meal allowance | finance | `finance_expense_policy.md` | yes | 60 USD |
-| Who approves a purchase above 10,000 USD | finance | `finance_budget_approval.md` | yes | CFO |
-| How soon to report a lost laptop | all | `all_it_security_handbook.md` | yes | within 1 hour |
-| Gift worth more than 50 USD | all | `all_code_of_conduct.md` | yes | declare it to the manager |
-| Severity 1 acknowledgement time | all | `all_incident_runbook.md` | yes | 5 minutes |
-| Office Wi-Fi password | all | none | n/a | I don't know |
+Full per-question rows, including the model answer, are in `eval/results/eval-20261209-075113.json`.
 
-**Retrieval accuracy: 6/6 (100%).** The expected file was in the top 3 for every question that has a source. It was not always the first chunk. The employee handbook often occupied the other slots, and the old leave policy (`hr_leave_policy_v2` and `v1`) both appeared for the leave question.
+**Retrieval accuracy: 34/35.** Question 4 (how long HR has to complete an investigation) did not put the expected file in the top 3.
 
-**Answer accuracy: 7/7 (100%).** All six factual answers stated the figure from the current document, and the password question was refused. Citations sometimes included extra handbook chunks alongside the expected file. The answer text still matched the source.
+**Answer accuracy: 37/44.** Misses:
 
-This is a 7-question set written from the documents in `src/secure_rag_mcp/data`. It is large enough to show the path works, and too small to estimate accuracy on questions the author did not write.
+| # | Question | What failed |
+|---|---|---|
+| 3 | Salary range for Band C | Retrieved `hr_salary_bands.md` but answered "I don't know" and did not cite it |
+| 4 | HR investigation time | Expected file not in the top 3, so the model refused |
+| 7 | Who approves a 7,500 USD purchase | Expected file retrieved; the answer was "I do not know" |
+| 16 | Home office stipend | Cited the handbook; the scored fact was missing |
+| 20 | EAP counselling sessions | Cited the handbook; the scored fact was missing |
+| 24 | On-call allowance | Cited the handbook; the scored fact was missing |
+| 35 | Severity 1 escalation if unacknowledged | Cited the handbook; the stated time did not match the key |
+
+The handbook often fills the other top-3 slots, and both leave-policy versions can appear together. Question 1 stated 24 days and then hedged because version 1 (20 days) was also retrieved; the scorer still counted it because 24 was present and the current policy was cited.

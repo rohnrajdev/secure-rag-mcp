@@ -87,8 +87,10 @@ Each API and MCP call prints one line to stderr: time, team, tool, query, and ou
 
 ## Evaluation
 
-See [EVALUATION.md](EVALUATION.md). Re-run the set with:
+See [EVALUATION.md](EVALUATION.md). Ask every question from the answer key in the chat UI, switching the API key for hr, finance, and all:
 
 ```bash
-uv run python eval/run_eval.py
+uv run python eval/ui_demo.py
 ```
+
+Record that browser run with `./scripts/record_demo.sh`.

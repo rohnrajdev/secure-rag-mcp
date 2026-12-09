@@ -6,6 +6,7 @@ from secure_rag_mcp.chunking import parse_frontmatter
 
 DOCS_DIR = (Path(__file__).resolve().parent / "data").resolve()
 ALLOWED_EXTENSIONS = {".txt", ".md"}
+EXCLUDED_FILES = {"test_questions_all.md"}
 
 
 def _not_found(name: str) -> ValueError:
@@ -16,7 +17,7 @@ def list_files(team: str | None = None) -> list[str]:
     names = sorted(
         str(p.relative_to(DOCS_DIR))
         for p in DOCS_DIR.rglob("*")
-        if p.is_file() and p.suffix in ALLOWED_EXTENSIONS
+        if p.is_file() and p.suffix in ALLOWED_EXTENSIONS and p.name not in EXCLUDED_FILES
     )
     if team is None:
         return names
@@ -28,7 +29,7 @@ def read_file(name: str, team: str | None = None) -> str:
     # Security: block path traversal like "../../.env"
     if not path.is_relative_to(DOCS_DIR):
         raise ValueError("Access outside the documents folder is not allowed")
-    if path.suffix not in ALLOWED_EXTENSIONS or not path.is_file():
+    if path.name in EXCLUDED_FILES or path.suffix not in ALLOWED_EXTENSIONS or not path.is_file():
         raise _not_found(name)
     text = path.read_text(encoding="utf-8")
     if team is not None and _document_team(name) not in allowed_teams(team):

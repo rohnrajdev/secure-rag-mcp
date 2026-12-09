@@ -11,6 +11,7 @@ const keyButton = document.querySelector("#key-button");
 const STORAGE = "knowledge-chats";
 let chats = loadChats();
 let currentId = chats[0]?.id ?? null;
+let demoLabel = "";
 
 function loadChats() {
   try {
@@ -70,6 +71,12 @@ function renderMessage(message) {
   const block = document.createElement("article");
   block.className = `message ${message.role}`;
   if (message.role === "user") {
+    if (message.label) {
+      const tag = document.createElement("p");
+      tag.className = "key-tag";
+      tag.textContent = message.label;
+      block.append(tag);
+    }
     const text = document.createElement("p");
     text.textContent = message.content;
     block.append(text);
@@ -117,7 +124,7 @@ function startChat() {
 async function ask(text) {
   const chat = current() ?? startAndReturn();
   if (chat.messages.length === 0) chat.title = text.slice(0, 42);
-  chat.messages.push({ role: "user", content: text });
+  chat.messages.push({ role: "user", content: text, label: demoLabel });
   const pending = { role: "assistant", content: "Looking through the documents…", pending: true, citations: [] };
   chat.messages.push(pending);
   saveChats();
@@ -196,4 +203,67 @@ document.querySelector("#key-form").addEventListener("submit", () => {
 
 if (!currentId) startChat();
 else render();
-if (!key()) keyDialog.showModal();
+
+const demo = new URLSearchParams(location.search);
+if (demo.has("demo")) runDemo(demo);
+else if (!key()) keyDialog.showModal();
+
+async function runDemo(params) {
+  const hint = document.querySelector("#team-hint");
+  hint.classList.add("live");
+  let payload;
+  try {
+    const response = await fetch("/demo/questions");
+    if (!response.ok) throw new Error("demo unavailable");
+    payload = await response.json();
+  } catch {
+    hint.textContent = "The question run is not available. Start it with scripts/record_demo.sh.";
+    return;
+  }
+  const limit = Number(params.get("limit") || "0");
+  const cases = limit > 0 ? payload.questions.slice(0, limit) : payload.questions;
+  const pause = Number(params.get("pause") || payload.pause || 8) * 1000;
+  chats = [];
+  currentId = null;
+  startChat();
+  for (const item of cases) {
+    sessionStorage.setItem("rag_api_key", item.key);
+    demoLabel = item.label;
+    hint.textContent = `Question ${item.number} of ${cases.length} · ${item.label}`;
+    keyButton.textContent = item.label;
+    question.value = item.question;
+    question.dispatchEvent(new Event("input"));
+    await sleep(600);
+    form.requestSubmit();
+    await waitForAnswer();
+    const messages = current()?.messages ?? [];
+    const reply = messages[messages.length - 1] ?? {};
+    await fetch("/demo/result", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        number: item.number,
+        answer: reply.content ?? "",
+        citations: (reply.citations ?? []).map((citation) => ({ file: citation.file })),
+      }),
+    });
+    await sleep(pause);
+  }
+  hint.textContent = `Finished ${cases.length} questions.`;
+  await fetch("/demo/finished", { method: "POST" });
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function waitForAnswer() {
+  return new Promise((resolve) => {
+    const timer = setInterval(() => {
+      if (!send.disabled && !thread.querySelector(".pending")) {
+        clearInterval(timer);
+        resolve();
+      }
+    }, 200);
+  });
+}
