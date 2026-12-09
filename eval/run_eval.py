@@ -1,5 +1,11 @@
-"""Score retrieval (expected file in top 3) and answers on a fixed question set."""
+"""Score retrieval (expected file in top 3) and answers on a fixed question set.
 
+Set DEMO_PAUSE to a number of seconds to wait after each answer (used by the
+screen-recording script).
+"""
+
+import os
+import time
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -56,10 +62,13 @@ CASES = [
 
 
 def main() -> None:
+    pause = float(os.environ.get("DEMO_PAUSE", "0"))
     retrieval_hits = 0
     retrieval_total = 0
     answer_hits = 0
-    for case in CASES:
+    for number, case in enumerate(CASES, start=1):
+        print(f"\n[{number}/{len(CASES)}] team={case['team']}", flush=True)
+        print(case["question"], flush=True)
         hits = search(case["question"], top_k=3, team=case["team"])
         files = [hit["file"] for hit in hits]
         if case["file"] is not None:
@@ -76,10 +85,12 @@ def main() -> None:
             correct = case["expect"] in text
         answer_hits += int(correct)
         print(
-            f"team={case['team']} retrieval={'n/a' if found is None else found} "
-            f"answer={correct} files={files}"
+            f"retrieval={'n/a' if found is None else found} answer={correct} files={files}",
+            flush=True,
         )
-        print(f"  {result['answer'][:180].replace(chr(10), ' ')}")
+        print(result["answer"].replace("\n", " "), flush=True)
+        if pause:
+            time.sleep(pause)
     print(
         f"retrieval_accuracy={retrieval_hits}/{retrieval_total} "
         f"answer_accuracy={answer_hits}/{len(CASES)}"
