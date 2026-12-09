@@ -75,6 +75,28 @@ class AnswerQuestionTests(unittest.TestCase):
         self.assertEqual(search.call_args_list[1].args[0], "annual leave days")
         self.assertEqual(chat.return_value.invoke.call_count, 4)
 
+    @patch("secure_rag_mcp.agent._chat")
+    @patch("secure_rag_mcp.agent.vectorstore.search")
+    def test_omitted_figure_is_added_from_the_same_section(self, search, chat):
+        search.return_value = [
+            {
+                "file": "employee_handbook.md",
+                "chunk": 1,
+                "section": "5.4 Home Office Support",
+                "text": "The stipend is 500 USD. Internet costs are reimbursed up to 30 USD per month.",
+            }
+        ]
+        chat.return_value.invoke.side_effect = [
+            _reply("yes"),
+            _reply("The stipend is 500 USD."),
+        ]
+
+        result = answer_question("How much is the home office stipend?")
+
+        self.assertIn("500", result["answer"])
+        self.assertIn("30 USD per month", result["answer"])
+        self.assertEqual(chat.return_value.invoke.call_count, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

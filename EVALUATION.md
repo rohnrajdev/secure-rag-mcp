@@ -21,3 +21,5 @@ Full per-question rows, including the model answer, are in `eval/results/eval-20
 | 35 | Severity 1 escalation if unacknowledged | Cited the handbook; the stated time did not match the key |
 
 The handbook often fills the other top-3 slots, and both leave-policy versions can appear together. Question 1 stated 24 days and then hedged because version 1 (20 days) was also retrieved; the scorer still counted it because 24 was present and the current policy was cited.
+
+A later recheck of the misses above, after heading-based ranking and keeping figures the model had dropped, scored questions 3, 4, 7, 16, 20, 24, and 35 correct. Question 40, asked with the finance key, still answered "I don't know." The full 44-question run has not been repeated.

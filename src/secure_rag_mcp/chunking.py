@@ -57,6 +57,7 @@ def chunk_document(name: str, text: str, file_hash: str) -> list[Document]:
                 "team": header.get("team", ""),
                 "date": header.get("date", ""),
                 "version": header.get("version", ""),
+                "doc_id": header.get("doc_id", ""),
             }
         )
     return chunks

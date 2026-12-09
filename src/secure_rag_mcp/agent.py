@@ -1,4 +1,5 @@
 import os
+import re
 from pathlib import Path
 from typing import TypedDict
 
@@ -30,6 +31,7 @@ def _chat() -> ChatOllama:
     return ChatOllama(
         model=os.environ.get("OLLAMA_MODEL", "llama3.1:latest"),
         base_url=os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434"),
+        temperature=0,
     )
 
 
@@ -81,7 +83,9 @@ def _retrieve(state: AgentState) -> dict:
 def _grade(state: AgentState) -> dict:
     citations = _citations(state["hits"])
     prompt = (
-        "Reply yes or no. Do these sources contain the answer to the question?\n\n"
+        "Reply yes or no. Reply yes if any source states a fact that answers the question, "
+        "including a range that contains a number asked about. "
+        "Reply no only when no source contains that fact.\n\n"
         f"Sources:\n{_context(citations)}\n\nQuestion: {state['original']}"
     )
     reply = _message_text(_chat().invoke(prompt)).strip().lower()
@@ -98,15 +102,38 @@ def _rewrite(state: AgentState) -> dict:
     return {"query": rewritten or state["query"], "rewrites": state["rewrites"] + 1}
 
 
+def _omitted_sentences(question: str, answer: str, hits: list[dict]) -> list[str]:
+    """Sentences in the best sections whose figures the answer left out."""
+    terms = [word for word in re.findall(r"[a-z0-9]+", question.lower()) if len(word) > 3]
+    haystack = answer.replace(",", "").lower()
+    kept = []
+    for index, hit in enumerate(hits[:2]):
+        for sentence in re.split(r"(?<=[.])\s+", hit["text"].strip()):
+            figures = re.findall(r"\d[\d,]*", sentence)
+            if not figures or not any(figure.replace(",", "") not in haystack for figure in figures):
+                continue
+            if index > 0 and terms and not any(term in sentence.lower() for term in terms):
+                continue
+            kept.append(sentence.strip())
+    return kept[:2]
+
+
 def _answer(state: AgentState) -> dict:
     citations = _citations(state["hits"])
     prompt = (
-        "Answer the question using only the sources below. "
-        "Cite sources as [1], [2]. "
-        "If the sources do not contain the answer, say you do not know.\n\n"
+        "Answer from the sources only. Cite them as [1], [2]. "
+        "From the best matching section, quote the sentences that answer the question. "
+        "Do not shorten that section to a single figure. "
+        "If an amount in the question falls inside a range, apply that range. "
+        "The exact amount does not have to be written out, so do not answer \"I don't know\" for that reason. "
+        "If the sources also state a second time for a related step, include it and say what it is for. "
+        "If nothing in the sources answers the question, say exactly: I don't know.\n\n"
         f"Sources:\n{_context(citations)}\n\nQuestion: {state['original']}"
     )
-    reply = _message_text(_chat().invoke(prompt))
+    reply = _message_text(_chat().invoke(prompt)).strip()
+    omitted = _omitted_sentences(state["original"], reply, state["hits"])
+    if omitted:
+        reply = reply.rstrip() + "\n" + "\n".join(omitted)
     return {"answer": reply, "citations": citations}
 
 
@@ -151,7 +178,7 @@ def _build():
 _graph = _build()
 
 
-def answer_question(query: str, top_k: int = 3, team: str | None = None) -> dict:
+def answer_question(query: str, top_k: int = 4, team: str | None = None) -> dict:
     """Route, retrieve, grade, rewrite once if needed, then answer or refuse."""
     result = _graph.invoke(
         {

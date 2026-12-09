@@ -14,6 +14,7 @@ class ChunkDocumentTests(unittest.TestCase):
             self.assertEqual(chunk.metadata["team"], "hr")
             self.assertEqual(chunk.metadata["date"], "2026-01-15")
             self.assertEqual(chunk.metadata["version"], "2.0")
+            self.assertEqual(chunk.metadata["doc_id"], "hr-leave-policy")
             self.assertNotIn("team: hr", chunk.page_content)
             self.assertNotIn("doc_id:", chunk.page_content)
 
